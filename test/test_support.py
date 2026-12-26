@@ -28,6 +28,46 @@ class SupportTests(unittest.TestCase):
     def test_lua_serializer_handles_nested_arrays(self):
         self.assertEqual(lua([{"x": [True, 2, None]}]), '{{["\\120"]={true,2,nil}}}')
 
+    def test_reports_are_read_once_whole(self):
+        whole = json.dumps({"output": "abcd\0ok\n", "name": "日本語"}, ensure_ascii=False).encode()
+        inside = whole.index("日".encode()) + 1
+        now, states = 0.0, []
+
+        def sleep(seconds):
+            nonlocal now
+            now += seconds
+            if states:
+                write(instance.process_report, states.pop(0))
+
+        with tempfile.TemporaryDirectory(prefix="chezmoi-yazi-test-") as directory:
+            root = Path(directory)
+            instance = Runtime.__new__(Runtime)
+            instance.process_report, instance.process_pid = root / "process.json", root / "child.pid"
+            instance.dispatch = root / "dispatch.lua"
+            write(instance.process_pid, "1")
+            with (mock.patch("support.time.sleep", side_effect=sleep),
+                  mock.patch("support.time.monotonic", side_effect=lambda: now),
+                  mock.patch("support.os.kill", side_effect=ProcessLookupError),
+                  mock.patch.multiple(instance, snapshot=mock.Mock(), logs=lambda: "LOGS", capture=lambda: "SCREEN")):
+                # Absent, created but empty, cut inside a character, cut before the end, whole.
+                states = [b"", whole[:inside], whole[:-1], whole]
+                instance.check_process("stderr")
+                self.assertEqual(states, [])
+                # Whole only at the deadline, which the interval would overshoot.
+                start, states = now, [whole]
+                instance.process_report.unlink()
+                self.assertIn("output", instance.wait_json(instance.process_report, "it", 1, interval=30))
+                self.assertEqual(now - start, 1)
+                for content, reason in [(None, "FileNotFoundError"), (b"", "JSONDecodeError: Expecting value"),
+                                        (whole[:inside], "UnicodeDecodeError")]:
+                    instance.process_report.unlink(missing_ok=True)
+                    if content is not None:
+                        write(instance.process_report, content)
+                    with self.subTest(reason=reason), self.assertRaises(AssertionError) as raised:
+                        instance.wait_json(instance.process_report, "it", 1)
+                    for part in ["waiting for it", reason, "LOGS", "SCREEN"]:
+                        self.assertIn(part, str(raised.exception))
+
     def test_owned_marker_and_symlink(self):
         with tempfile.TemporaryDirectory(prefix="chezmoi-yazi-test-") as directory:
             root = Path(directory).resolve()

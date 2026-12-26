@@ -364,19 +364,31 @@ class Runtime:
     def logs(self):
         return '\n'.join(read(p) for p in (self.root / "state").rglob("*.log"))
 
+    def wait_json(self, path, description, timeout, interval=0.05):
+        """Return the JSON document in path once it is whole.
+
+        A plugin's io.open creates the file before the text reaches it, so a
+        file that exists can still be empty or cut short, even inside a
+        character. The last read comes at the deadline, not before it.
+        """
+        deadline = time.monotonic() + timeout
+        while True:
+            try:
+                return json.loads(read(path))
+            except (FileNotFoundError, json.JSONDecodeError, UnicodeDecodeError) as error:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise AssertionError(f"Timed out waiting for {description}: {type(error).__name__}: {error}\n"
+                                         f"{self.logs()}\n{self.capture()}") from error
+            time.sleep(min(interval, remaining))
+
     def snapshot(self, request=None, *, timeout=2, interval=0.05):
         self.report.unlink(missing_ok=True)
         if request is None:
             self.key("T")
         else:
             request()
-        deadline = time.monotonic() + timeout
-        while time.monotonic() < deadline:
-            try:
-                return json.loads(read(self.report))
-            except (FileNotFoundError, json.JSONDecodeError):
-                time.sleep(interval)
-        raise AssertionError("No probe response\n" + self.logs() + self.capture())
+        return self.wait_json(self.report, "the probe's response", timeout, interval)
 
     def wait(self, predicate, timeout=8):
         deadline = time.monotonic() + timeout
@@ -407,10 +419,7 @@ class Runtime:
         self.process_report.unlink(missing_ok=True)
         write(self.dispatch, mode)
         self.snapshot()
-        deadline = time.monotonic() + 3
-        while not self.process_report.exists() and time.monotonic() < deadline:
-            time.sleep(0.05)
-        result = json.loads(read(self.process_report))
+        result = self.wait_json(self.process_report, f"the process report for {mode}", 3)
         if mode == "stderr":
             assert result["output"] == "abcd\0ok\n", result
         else:
