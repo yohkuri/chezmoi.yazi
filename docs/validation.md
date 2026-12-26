@@ -9,15 +9,21 @@ Versions are the ones tested, not a compatibility claim.
 
 ## Latest runs
 
-Each suite ran alone, on 2026-11-23 unless noted:
+Unless noted, each suite ran alone on 2026-11-23.
 
-- On 2026-11-24, on `38f8265` and one comment added to
-  `test/action_cases.py`, macOS 27.2.1 with Yazi 26.9.1, chezmoi 2.74.2,
-  tmux 3.8 and Lua 5.5.1, one run each: `test/check.py` with 63 core, 126
-  action policy and 20 main assertions and 59 Python tests;
-  `test/runtime.py` 16 passes; `test/e2e.py` 6 scenarios;
-  `test/manual_runtime.py` 15 passes. Not rerun with chezmoi 2.74.2: the
-  `--git-plugin` runs, `test/benchmark.py` and the runs without mise below.
+- On 2026-12-21, `test/all.py` ran the four suites together on the plugin
+  and harness of `5b126d8` with Python 3.15.3 and uv 0.14.0 on macOS
+  27.2.1 with Yazi 26.9.1, chezmoi 2.75.0, tmux 3.8a and Lua 5.5.1.
+  `test/check.py` passed with 63 core, 126 action policy and 20 main
+  assertions and 59 Python tests; `test/runtime.py` 16 passes; `test/e2e.py`
+  6 scenarios; `test/manual_runtime.py` 15 passes. An earlier such run failed
+  in `test/runtime.py` with a `JSONDecodeError`; unchanged, that suite then
+  passed alone and all four passed together. The harness has a race there:
+  `check_process` waits only for its report file to exist, so it can read the
+  file before `test/runner.lua` has written it. With a 0.2 s delay injected
+  between the two, 12 of 12 reads failed with the same error. Not rerun with
+  chezmoi 2.75.0: the `--git-plugin` runs, `test/benchmark.py` and the runs
+  without mise below.
 - With git.yazi `f703392` and chezmoi 2.74.1 on the same machine,
   `test/runtime.py --git-plugin` 17 passes and `test/e2e.py --git-plugin`
   7 scenarios, coexistence included. They ran on `bb5a339` with `03bda2c`'s

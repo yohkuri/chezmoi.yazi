@@ -41,7 +41,7 @@ format the same file differently, and CI would refuse what yours passed.
 The pinned Lua matches the Yazi 26.9.1 build: its `lua55` feature and
 locked `lua-src` 551.0.1 embed Lua 5.5.1. The separate Lua executable is for
 unit tests; it does not replace Yazi's embedded runtime. uv selects Python
-3.14 through `.python-version` and keeps `.venv` and `uv.lock`. The Python
+3.15 through `.python-version` and keeps `.venv` and `uv.lock`. The Python
 harness uses only the standard library. The executable scripts under `test/`
 start through uv with the locked environment, so there is no separate Python
 setup step. Neovim is not needed.
