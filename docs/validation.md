@@ -11,19 +11,14 @@ Versions are the ones tested, not a compatibility claim.
 
 Unless noted, each suite ran alone on 2026-11-23.
 
-- On 2026-12-21, `test/all.py` ran the four suites together on the plugin
-  and harness of `5b126d8` with Python 3.15.3 and uv 0.14.0 on macOS
-  27.2.1 with Yazi 26.9.1, chezmoi 2.75.0, tmux 3.8a and Lua 5.5.1.
-  `test/check.py` passed with 63 core, 126 action policy and 20 main
-  assertions and 59 Python tests; `test/runtime.py` 16 passes; `test/e2e.py`
-  6 scenarios; `test/manual_runtime.py` 15 passes. An earlier such run failed
-  in `test/runtime.py` with a `JSONDecodeError`; unchanged, that suite then
-  passed alone and all four passed together. The harness has a race there:
-  `check_process` waits only for its report file to exist, so it can read the
-  file before `test/runner.lua` has written it. With a 0.2 s delay injected
-  between the two, 12 of 12 reads failed with the same error. Not rerun with
-  chezmoi 2.75.0: the `--git-plugin` runs, `test/benchmark.py` and the runs
-  without mise below.
+- On 2026-12-27, `test/all.py` ran the four suites together on `3de82c8`
+  with `wait_json` and its unit test added to the harness, with Python
+  3.15.3 and uv 0.14.0 on macOS 27.2.1 with Yazi 26.9.1, chezmoi 2.75.0,
+  tmux 3.8a and Lua 5.5.1. `test/check.py` passed with 63 core, 126 action
+  policy and 20 main assertions and 60 Python tests; `test/runtime.py` 16
+  passes; `test/e2e.py` 6 scenarios; `test/manual_runtime.py` 15 passes.
+  `test/benchmark.py` then ran alone. Not rerun with chezmoi 2.75.0: the
+  `--git-plugin` runs and the runs without mise below.
 - With git.yazi `f703392` and chezmoi 2.74.1 on the same machine,
   `test/runtime.py --git-plugin` 17 passes and `test/e2e.py --git-plugin`
   7 scenarios, coexistence included. They ran on `bb5a339` with `03bda2c`'s
@@ -36,8 +31,9 @@ Unless noted, each suite ran alone on 2026-11-23.
   pins, and Python 3.14 from Homebrew in a new environment set by
   `UV_PROJECT_ENVIRONMENT`. Lua 5.5.1 and Node.js 24 came from their install
   directories, the only copies, which mise had installed. The counts matched
-  that entry's. A first attempt left `~/.local/bin`, which holds the `mise`
-  binary, on `PATH`; it passed too and was redone without it.
+  that entry's, but for one Python test added since. A first attempt left
+  `~/.local/bin`, which holds the `mise` binary, on `PATH`; it passed too and
+  was redone without it.
 - Earlier, on `488412c`, which differs from `03bda2c` in comments, docs and
   the Markdown linter's version only, one run each in an Ubuntu 24.04
   container on Docker Desktop (aarch64), with Yazi 26.9.1 and chezmoi 2.72.2
@@ -140,14 +136,14 @@ traced).
 automated execution check, not a person's walk.
 
 `test/benchmark.py` times the three CLI calls of one recursive acquisition in a
-synthetic `.config`. One run in the usual environment on `03bda2c`, macOS
-27.2.1 with chezmoi 2.74.1; the two runs without mise above took 0.031 to
-0.032 s and 0.161 to 0.184 s, with the same counts and bytes:
+synthetic `.config`. One run in the environment of the first entry above;
+the two runs without mise took 0.031 to 0.032 s and 0.161 to 0.184 s, with
+the same counts and bytes:
 
 | Managed files | Subprocesses | Total CLI time | Managed and status bytes |
 | --- | --- | --- | --- |
-| 100 | 3 | 0.039 s | 21,997 |
-| 5,000 | 3 | 0.163 s | 1,095,097 |
+| 100 | 3 | 0.036 s | 21,997 |
+| 5,000 | 3 | 0.174 s | 1,095,097 |
 
 It excludes fixture creation, Lua reduction, rendering, encryption and failed
 query recovery, and does not predict a real dotfiles repository. CR/LF targets
@@ -307,7 +303,8 @@ These keep no tests, so what was run by hand is their evidence.
   output came whole, a suite that could not start was reported failed, and on
   SIGINT to its process group it waited for the suites' cleanup and exited 1.
   It now exits 130 when interrupted, which no run has shown, and it has not
-  run with a real suite failing or interrupted.
+  run with a real suite interrupted. When `test/runtime.py` failed in it on
+  2026-12-21, the other suites still ran to their ends.
 - **Commit validation and its range.** `scripts/check-commits.sh`,
   `scripts/check-ascii.lua` and the range `check.yml` passes them have no test
   under `test/`. On 2026-09-20, eight valid and invalid messages, among them
